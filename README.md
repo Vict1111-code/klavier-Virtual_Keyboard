@@ -60,6 +60,21 @@ Hold **Space** (or click the on-screen SUSTAIN pedal) to sustain notes.
 - A falling-notes visualizer for anything you record and play back
 - Fully responsive: the keyboard resizes to fit any screen width
 
+## Practice chord progressions
+
+Open **Chord progression trainer**, pick **C major** or **F♯ major**, choose a
+pattern, and select **Start chords**. The trainer highlights the piano keys and
+shows the matching computer keys. Hold all three keys together, then release
+them before playing the next chord. If your computer keyboard cannot register
+all three keys at once, enable **One note at a time** and play the same notes
+separately. The pitch you hear is graded, so the hints adapt to transpose.
+
+Try **I–V–vi–IV** in C first: **C → G → Am → F**. Once you recognize the
+pattern, try it in F♯: **F♯ → C♯ → D♯m → B**. For a worship feel, select
+Grand Piano, optionally layer Choir / Pad, and play slowly with the click.
+For praise, try a brighter voice and short chord hits over the Pop rhythm.
+The trainer checks notes, not timing.
+
 ## Editing
 
 Everything is plain, unminified code, organized in three files, so you can

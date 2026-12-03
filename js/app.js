@@ -404,7 +404,12 @@
 
   function noteOn(id, semitone, opts){
     opts = opts || {};
-    if(activeVoices.has(id)) return;
+    const previous = activeVoices.get(id);
+    if(previous && !previous.sustained) return;
+    if(previous){
+      releaseEntry(previous);
+      setKeyVisual(previous.semitone, 'sustained', false);
+    }
     initAudio(); if(audioCtx.state==='suspended') audioCtx.resume();
     let baseMidi;
     if(opts.absMidi!=null){ baseMidi = opts.absMidi; }
@@ -414,7 +419,7 @@
     const baseVelocity = opts.velocity!=null ? opts.velocity : 0.8;
     const tones = voicesForNote(baseMidi, opts.tone || currentTone);
     const voices = tones.map(t=>createVoice(freq, t, velocityFor(baseVelocity)*0.9));
-    activeVoices.set(id, { voices, sustained:false, semitone, baseMidi });
+    activeVoices.set(id, { voices, sustained:false, semitone, baseMidi, playMidi, livePractice:opts.practice === true });
     setKeyVisual(semitone, 'active', true);
 
     capturesList.forEach(c=>c.events.push({ t: audioCtx.currentTime-c.startAudioTime, type:'on', baseMidi, tone: opts.tone||currentTone, velocity: baseVelocity }));
@@ -423,6 +428,7 @@
       liveTrailsById.set(id, { baseMidi, startPerf: performance.now(), endPerf: null });
     }
     if(opts.practice && practiceActive){ evaluatePractice(baseMidi); }
+    if(opts.practice && progressionActive){ evaluateProgression(playMidi); }
   }
 
   function releaseEntry(entry){ entry.voices.forEach(v=>v.release()); }
@@ -433,11 +439,12 @@
     if(liveTrailsById.has(id)) liveTrailsById.get(id).endPerf = performance.now();
     if(sustainOn){
       entry.sustained=true;
+      unlockProgression();
       setKeyVisual(entry.semitone,'active',false); setKeyVisual(entry.semitone,'sustained',true);
       capturesList.forEach(c=>c.events.push({ t: audioCtx.currentTime-c.startAudioTime, type:'off', baseMidi: entry.baseMidi }));
       return;
     }
-    releaseEntry(entry); activeVoices.delete(id);
+    releaseEntry(entry); activeVoices.delete(id); unlockProgression();
     setKeyVisual(entry.semitone,'active',false); setKeyVisual(entry.semitone,'sustained',false);
     capturesList.forEach(c=>c.events.push({ t: audioCtx.currentTime-c.startAudioTime, type:'off', baseMidi: entry.baseMidi }));
   }
@@ -451,6 +458,7 @@
   function panic(){
     activeVoices.forEach(entry=>entry.voices.forEach(v=>v.hardStop()));
     activeVoices.clear(); pressedCodes.clear(); liveTrailsById.clear();
+    if(progressionActive){ progressionAwaitingRelease=false; progressionCollected.clear(); renderProgression(); }
     Object.values(keyElements).forEach(k=>{ k.el.classList.remove('active'); k.el.classList.remove('sustained'); });
   }
 
@@ -515,7 +523,7 @@
   function shiftOctave(delta){ baseOctave = Math.min(layout.octaveMax, Math.max(layout.octaveMin, baseOctave+delta)); updateOctaveLabels(); }
   document.getElementById('octUp').addEventListener('click', ()=>shiftOctave(1));
   document.getElementById('octDown').addEventListener('click', ()=>shiftOctave(-1));
-  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; }
+  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; if(progressionActive){ progressionCollected.clear(); renderProgression(); } }
   document.getElementById('transUp').addEventListener('click', ()=>setTranspose(transposeSemitones+1));
   document.getElementById('transDown').addEventListener('click', ()=>setTranspose(transposeSemitones-1));
 
@@ -659,6 +667,7 @@
     updatePracticeStatsUI();
   }
   practiceToggleBtn.addEventListener('click', ()=>{
+    if(!practiceActive && progressionActive) stopProgression();
     practiceActive = !practiceActive;
     practiceToggleBtn.textContent = practiceActive ? 'Stop' : 'Start';
     practiceToggleBtn.classList.toggle('active-toggle', practiceActive);
@@ -669,6 +678,118 @@
       Object.values(keyElements).forEach(k=>k.el.classList.remove('practice-target'));
     }
   });
+
+  // ---------- Chord progression trainer ----------
+  const progressionPatterns = [[0,4,5,3],[0,3,4,0]];
+  const progressionScales = [
+    ['C','D','E','F','G','A','B'],
+    ['F♯','G♯','A♯','B','C♯','D♯','E♯']
+  ];
+  const progressionKey = document.getElementById('progressionKey');
+  const progressionPattern = document.getElementById('progressionPattern');
+  const progressionRoll = document.getElementById('progressionRoll');
+  const progressionToggle = document.getElementById('progressionToggle');
+  const progressionSteps = document.getElementById('progressionSteps');
+  const progressionHint = document.getElementById('progressionHint');
+  const progressionCollected = new Set();
+  let progressionActive = false, progressionIndex = 0, progressionRounds = 0;
+  let progressionAwaitingRelease = false;
+  const pitchClass = midi => ((midi % 12) + 12) % 12;
+
+  function progressionChords(){
+    const root = Number(progressionKey.value);
+    const names = progressionScales[root === 0 ? 0 : 1];
+    const major = SCALE_DEFS.major;
+    return progressionPatterns[Number(progressionPattern.value)].map(degree=>{
+      const degrees = [degree,(degree+2)%7,(degree+4)%7];
+      const pcs = degrees.map(d=>pitchClass(root+major[d]));
+      return {
+        name:names[degree]+(pitchClass(pcs[1]-pcs[0])===3?'m':''),
+        names:degrees.map(d=>names[d]),
+        pcs,
+        positions:pcs.map(pc=>pitchClass(pcs[0]-transposeSemitones)+pitchClass(pc-pcs[0]))
+      };
+    });
+  }
+
+  function renderProgression(feedback=''){
+    const chords = progressionChords();
+    progressionSteps.replaceChildren(...chords.map((chord,i)=>{
+      const item = document.createElement('span');
+      item.textContent = chord.name;
+      if(progressionActive && i===progressionIndex) item.setAttribute('aria-current','step');
+      return item;
+    }));
+    Object.values(keyElements).forEach(k=>k.el.classList.remove('chord-target'));
+    if(!progressionActive){
+      progressionHint.textContent = 'Start to see the chord notes and the computer keys to press.';
+      return;
+    }
+    const chord = chords[progressionIndex];
+    chord.positions.forEach(position=>setKeyVisual(position,'chord-target',true));
+    const keys = chord.positions.map(position=>CODE_LABEL[layout.keys[position].code]);
+    const tip = progressionRoll.checked ? 'Play the notes one at a time.' : 'Hold all three keys together.';
+    const rounds = progressionRounds ? ' Rounds completed: '+progressionRounds+'.' : '';
+    progressionHint.textContent = (feedback ? feedback+' ' : '')+chord.name+': '+chord.names.join(' · ')+'. Type '+keys.join(' + ')+'. '+tip+rounds;
+  }
+
+  function heldProgressionNotes(){
+    return [...activeVoices.values()].filter(v=>v.livePractice && !v.sustained).map(v=>pitchClass(v.playMidi));
+  }
+
+  function unlockProgression(){
+    if(progressionActive && progressionAwaitingRelease && !heldProgressionNotes().length) progressionAwaitingRelease=false;
+  }
+
+  function evaluateProgression(midi){
+    const chord = progressionChords()[progressionIndex];
+    const played = pitchClass(midi);
+    if(progressionAwaitingRelease) return;
+    if(!chord.pcs.includes(played)){
+      progressionCollected.clear();
+      renderProgression('That note is outside this chord.');
+      return;
+    }
+    const held = heldProgressionNotes();
+    progressionCollected.add(played);
+    const notes = progressionRoll.checked ? progressionCollected : new Set(held);
+    if(notes.size !== 3 || !chord.pcs.every(pc=>notes.has(pc))){
+      renderProgression(progressionRoll.checked ? notes.size+' of 3 notes.' : '');
+      return;
+    }
+    progressionCollected.clear();
+    progressionAwaitingRelease = !progressionRoll.checked;
+    progressionIndex = (progressionIndex + 1) % 4;
+    if(!progressionIndex) progressionRounds++;
+    renderProgression(progressionIndex ? 'Correct!' : 'Progression complete!');
+  }
+
+  function resetProgression(){
+    progressionIndex=0; progressionRounds=0; progressionCollected.clear();
+    progressionAwaitingRelease = false;
+    renderProgression();
+  }
+
+  function stopProgression(){
+    progressionActive=false;
+    progressionToggle.textContent='Start chords';
+    progressionToggle.setAttribute('aria-pressed','false');
+    resetProgression();
+  }
+
+  progressionToggle.addEventListener('click', ()=>{
+    if(progressionActive){ stopProgression(); return; }
+    if(practiceActive) practiceToggleBtn.click();
+    progressionActive=true;
+    progressionToggle.textContent='Stop chords';
+    progressionToggle.setAttribute('aria-pressed','true');
+    progressionToggle.focus();
+    resetProgression();
+  });
+  [progressionKey,progressionPattern,progressionRoll].forEach(el=>el.addEventListener('change', ()=>{
+    resetProgression();
+    if(progressionActive) progressionToggle.focus();
+  }));
 
   // ---------- Drum kit ----------
   function noiseSource(){ const s=audioCtx.createBufferSource(); s.buffer=noiseBuffer; return s; }
@@ -933,6 +1054,7 @@
 
   // ---------- Init ----------
   buildKeyboard();
+  renderProgression();
   renderLegend();
   requestAnimationFrame(renderViz);
 

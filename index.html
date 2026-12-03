@@ -192,6 +192,18 @@
     </div>
   </details>
 
+  <section class="panel progression" aria-labelledby="progressionTitle">
+    <h2 class="panel-title" id="progressionTitle">Chord progression trainer</h2>
+    <div class="progression-controls">
+      <label>Key <select id="progressionKey"><option value="0">C major</option><option value="6">F♯ major</option></select></label>
+      <label>Pattern <select id="progressionPattern"><option value="0">I–V–vi–IV</option><option value="1">I–IV–V–I</option></select></label>
+      <label><input type="checkbox" id="progressionRoll"> One note at a time</label>
+      <button class="btn" id="progressionToggle" type="button" aria-pressed="false">Start chords</button>
+    </div>
+    <p id="progressionSteps" class="progression-steps"></p>
+    <p id="progressionHint" class="progression-hint" role="status">Start to see the chord notes and the computer keys to press.</p>
+  </section>
+
   <div class="hand-key">
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-l);"></span> Left hand</span>
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-r);"></span> Right hand</span>

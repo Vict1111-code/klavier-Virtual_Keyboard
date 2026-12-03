@@ -47,7 +47,7 @@ body{
 }
 .ctrl{ display:flex; flex-direction:column; gap:6px; min-width:84px; }
 .ctrl label{ font-size:10.5px; letter-spacing:0.06em; color:var(--brass); font-weight:600; }
-.ctrl select, .ctrl input[type="number"]{
+.ctrl select, .ctrl input[type="number"], .progression-controls select{
   background:#0f0906; border:1px solid var(--brass-dim); color:var(--text-light);
   border-radius:6px; padding:6px 8px; font-family:'Inter',sans-serif; font-size:13px;
 }
@@ -175,3 +175,16 @@ body{
   #vizCanvas{ height:100px; }
   .keyboard{ height:118px; }
 }
+
+
+/* Chord progression trainer */
+.progression { display:grid; justify-content:stretch; align-items:start; gap:.35rem; }
+.progression h2 { margin-top: 0; }
+.progression-controls,.progression-steps { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem .9rem; }
+.progression-controls label { display:inline-flex; align-items:center; gap:.4rem; color:var(--brass); font-size:.8rem; }
+.progression-controls input { accent-color:var(--brass-bright); }
+.progression-steps { gap:.45rem; margin:.75rem 0 .35rem; }
+.progression-steps span { padding:.2rem .55rem; border:1px solid currentColor; border-radius:.35rem; }
+.progression-steps [aria-current] { background:#f7db97; color:#21160b; font-weight:bold; }
+.progression-hint { margin:.35rem 0 0; line-height:1.5; }
+.wkey.chord-target,.bkey.chord-target { outline:3px solid #268b69; outline-offset:-3px; }
