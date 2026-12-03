@@ -204,6 +204,17 @@
     <p id="progressionHint" class="progression-hint" role="status">Start to see the chord notes and the computer keys to press.</p>
   </section>
 
+  <section class="panel progression" aria-labelledby="songTitle">
+    <h2 class="panel-title" id="songTitle">Song lessons</h2>
+    <div class="progression-controls">
+      <label>Song <select id="lessonSong"></select></label>
+      <label>Listen speed <select id="lessonSpeed"><option value=".6">60%</option><option value=".8" selected>80%</option><option value="1">100%</option></select></label>
+      <button class="btn" id="lessonListen" type="button" aria-pressed="false">Listen</button>
+      <button class="btn" id="lessonPractice" type="button" aria-pressed="false">Practice</button>
+    </div>
+    <p id="lessonHint" class="progression-hint" role="status">Listen first, or practice one note at a time.</p>
+  </section>
+
   <div class="hand-key">
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-l);"></span> Left hand</span>
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-r);"></span> Right hand</span>
@@ -227,6 +238,7 @@
 </div>
 
 
+<script src="js/songs.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -75,8 +75,19 @@ Grand Piano, optionally layer Choir / Pad, and play slowly with the click.
 For praise, try a brighter voice and short chord hits over the Pop rhythm.
 The trainer checks notes, not timing.
 
+## Learn a built-in song
+
+In **Song lessons**, select **Twinkle, Twinkle, Little Star**, the opening of
+**Ode to Joy**, or a simplified opening of **Amazing Grace**. These are melodies,
+not full arrangements. Select **Listen** for a piano demo at your chosen speed,
+or **Practice** for the next piano note and the matching typing key. Practice
+waits for the correct note and accepts any octave, so you can focus on the
+melody before working on timing. No recording, account, or internet is needed.
+The traditional *New Britain* tune for Amazing Grace is documented by
+[Hymnary](https://hymnary.org/tune/new_britain).
+
 ## Editing
 
-Everything is plain, unminified code, organized in three files, so you can
+Everything is plain, unminified code, organized in a few files, so you can
 open `css/styles.css` or `js/app.js` in any text editor and change colors,
 voices, key mappings, or add new features directly.

@@ -188,3 +188,5 @@ body{
 .progression-steps [aria-current] { background:#f7db97; color:#21160b; font-weight:bold; }
 .progression-hint { margin:.35rem 0 0; line-height:1.5; }
 .wkey.chord-target,.bkey.chord-target { outline:3px solid #268b69; outline-offset:-3px; }
+
+.wkey.song-target,.bkey.song-target { outline:3px solid #497dc2; outline-offset:-3px; }

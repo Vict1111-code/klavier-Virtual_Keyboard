@@ -429,6 +429,7 @@
     }
     if(opts.practice && practiceActive){ evaluatePractice(baseMidi); }
     if(opts.practice && progressionActive){ evaluateProgression(playMidi); }
+    if(opts.practice && songMode === 'practice'){ evaluateSong(playMidi); }
   }
 
   function releaseEntry(entry){ entry.voices.forEach(v=>v.release()); }
@@ -456,6 +457,7 @@
   }
 
   function panic(){
+    if(songMode) stopSong();
     activeVoices.forEach(entry=>entry.voices.forEach(v=>v.hardStop()));
     activeVoices.clear(); pressedCodes.clear(); liveTrailsById.clear();
     if(progressionActive){ progressionAwaitingRelease=false; progressionCollected.clear(); renderProgression(); }
@@ -523,7 +525,7 @@
   function shiftOctave(delta){ baseOctave = Math.min(layout.octaveMax, Math.max(layout.octaveMin, baseOctave+delta)); updateOctaveLabels(); }
   document.getElementById('octUp').addEventListener('click', ()=>shiftOctave(1));
   document.getElementById('octDown').addEventListener('click', ()=>shiftOctave(-1));
-  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; if(progressionActive){ progressionCollected.clear(); renderProgression(); } }
+  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; if(songMode) renderSong(); if(progressionActive){ progressionCollected.clear(); renderProgression(); } }
   document.getElementById('transUp').addEventListener('click', ()=>setTranspose(transposeSemitones+1));
   document.getElementById('transDown').addEventListener('click', ()=>setTranspose(transposeSemitones-1));
 
@@ -668,6 +670,7 @@
   }
   practiceToggleBtn.addEventListener('click', ()=>{
     if(!practiceActive && progressionActive) stopProgression();
+    if(!practiceActive && songMode) stopSong();
     practiceActive = !practiceActive;
     practiceToggleBtn.textContent = practiceActive ? 'Stop' : 'Start';
     practiceToggleBtn.classList.toggle('active-toggle', practiceActive);
@@ -779,6 +782,7 @@
 
   progressionToggle.addEventListener('click', ()=>{
     if(progressionActive){ stopProgression(); return; }
+    if(songMode) stopSong();
     if(practiceActive) practiceToggleBtn.click();
     progressionActive=true;
     progressionToggle.textContent='Stop chords';
@@ -790,6 +794,91 @@
     resetProgression();
     if(progressionActive) progressionToggle.focus();
   }));
+
+  // ---------- Built-in song lessons ----------
+  const lessonSong = document.getElementById('lessonSong');
+  const lessonSpeed = document.getElementById('lessonSpeed');
+  const lessonPractice = document.getElementById('lessonPractice');
+  const lessonListen = document.getElementById('lessonListen');
+  const lessonHint = document.getElementById('lessonHint');
+  Object.entries(KLAVIER_SONGS).forEach(([id,song])=>lessonSong.add(new Option(song.title,id)));
+  let songMode = null, songIndex = 0, songTimer = null, songReleaseTimer = null, songVoice = null;
+
+  function currentSong(){ return KLAVIER_SONGS[lessonSong.value]; }
+  function renderSong(message=''){
+    Object.values(keyElements).forEach(k=>k.el.classList.remove('song-target'));
+    if(!songMode){
+      lessonHint.textContent = message || 'Listen first, or practice one note at a time.';
+      return;
+    }
+    const song = currentSong();
+    const offset = song.notes[songIndex][0];
+    // Fit the whole melody into one contiguous range of the two-octave layout.
+    const lowest = Math.min(...song.notes.map(([note])=>note));
+    const position = pitchClass(lowest-transposeSemitones)+(offset-lowest);
+    setKeyVisual(position,'song-target',true);
+    const step = (songIndex+1)+' / '+song.notes.length;
+    const note = NOTE_NAMES[pitchClass(offset)];
+    const key = CODE_LABEL[layout.keys[position].code];
+    lessonHint.textContent = songMode === 'listen'
+      ? 'Listening · '+step+' · '+note
+      : (message ? message+' ' : '')+'Note '+step+': '+note+' · Press '+key+'.';
+  }
+
+  function stopSong(message=''){
+    clearTimeout(songTimer);
+    clearTimeout(songReleaseTimer);
+    if(songVoice) songVoice.hardStop();
+    songVoice=null;
+    songMode=null;
+    lessonPractice.textContent='Practice';
+    lessonListen.textContent='Listen';
+    lessonPractice.setAttribute('aria-pressed','false');
+    lessonListen.setAttribute('aria-pressed','false');
+    renderSong(message);
+  }
+
+  function evaluateSong(midi){
+    if(pitchClass(midi) !== pitchClass(currentSong().notes[songIndex][0])){
+      renderSong('Try again.');
+      return;
+    }
+    songIndex++;
+    if(songIndex===currentSong().notes.length) stopSong('Song complete! All '+songIndex+' notes played.');
+    else renderSong();
+  }
+
+  function playSongNote(){
+    if(songIndex===currentSong().notes.length){ stopSong('Finished listening. Try Practice next.'); return; }
+    const [offset,beats] = currentSong().notes[songIndex];
+    const duration = beats * 60000 / (currentSong().bpm * Number(lessonSpeed.value));
+    if(songVoice) songVoice.hardStop();
+    songVoice=createVoice(freqFromMidi(60+offset),'grand',.65);
+    songReleaseTimer=setTimeout(()=>{ if(songVoice) songVoice.release(); },duration*.85);
+    renderSong();
+    songTimer=setTimeout(()=>{ songIndex++; playSongNote(); },duration);
+  }
+
+  function startSong(mode){
+    if(songMode === mode){ stopSong(); return; }
+    stopSong();
+    if(progressionActive) stopProgression();
+    if(practiceActive) practiceToggleBtn.click();
+    songIndex=0; songMode=mode;
+    const button = mode==='listen' ? lessonListen : lessonPractice;
+    button.textContent=mode==='listen' ? 'Stop listening' : 'Stop practice';
+    button.setAttribute('aria-pressed','true');
+    button.focus();
+    if(mode==='listen'){
+      initAudio();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      playSongNote();
+    } else renderSong();
+  }
+
+  lessonListen.addEventListener('click',()=>startSong('listen'));
+  lessonPractice.addEventListener('click',()=>startSong('practice'));
+  [lessonSong,lessonSpeed].forEach(el=>el.addEventListener('change',()=>stopSong()));
 
   // ---------- Drum kit ----------
   function noiseSource(){ const s=audioCtx.createBufferSource(); s.buffer=noiseBuffer; return s; }
