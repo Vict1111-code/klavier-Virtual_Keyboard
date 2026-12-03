@@ -86,6 +86,14 @@ melody before working on timing. No recording, account, or internet is needed.
 The traditional *New Britain* tune for Amazing Grace is documented by
 [Hymnary](https://hymnary.org/tune/new_britain).
 
+## Try falling chords with a built-in song
+
+Open **Song Coach**, choose **Twinkle, Twinkle, Little Star**, **Ode to Joy**,
+or **Amazing Grace** from **Built-in song**, then press play. Each practice
+arrangement includes a two-beat count-in, a synthesized backing track and
+curated chord cues. No file is needed. Try the speed selector if the cues
+are too fast.
+
 ## Play along with an imported song
 
 1. Open **Song Coach** and choose a WAV or MP3 (up to 32 MB and four minutes).

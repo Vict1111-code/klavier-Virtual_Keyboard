@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Klavier — Typing Piano</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -216,14 +216,19 @@
   </section>
 
   <details id="coachPanel" class="legend">
-    <summary>Song Coach · imported audio</summary>
-    <section class="panel progression" aria-label="Imported song coach">
-      <label>Import WAV or MP3 <input type="file" id="coachFile" accept="audio/*,.mp3,.wav"></label>
-      <p id="coachStatus" class="progression-hint" role="status">Your audio stays in this browser. Start with a clip that has a steady beat and clear chords.</p>
+    <summary>Song Coach · built-in songs or import</summary>
+    <section class="panel progression" aria-label="Song Coach">
+      <div class="progression-controls">
+        <label>Built-in song <select id="coachDemo"><option value="">Choose a song</option></select></label>
+        <label>Or import WAV or MP3 <input type="file" id="coachFile" accept="audio/*,.mp3,.wav"></label>
+      </div>
+      <p id="coachStatus" class="progression-hint" role="status">Choose a built-in song to start without a file. Imported audio stays in this browser.</p>
       <div id="coachControls" hidden>
         <audio id="coachAudio" controls preload="metadata"></audio>
         <div class="progression-controls">
           <label>Speed <select id="coachSpeed"><option value=".6">60%</option><option value=".8">80%</option><option value="1" selected>100%</option></select></label>
+        </div>
+        <div class="progression-controls" id="coachEstimates">
           <label>BPM <input id="coachBpm" type="number" min="45" max="220" value="100" required></label>
           <label>First beat (seconds) <input id="coachOffset" type="number" min="0" max="30" step=".01" value="0" required></label>
           <label>Beats per cue <select id="coachSpacing"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option></select></label>
@@ -267,6 +272,7 @@
 
 <script src="js/songs.js"></script>
 <script src="js/song-analysis.js"></script>
+<script src="js/coach-demos.js"></script>
 <script src="js/song-coach.js"></script>
 <script src="js/app.js"></script>
 </body>

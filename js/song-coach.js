@@ -2,12 +2,14 @@
 window.KlavierCoach = (() => {
   const byId=id=>document.getElementById(id);
   const file=byId('coachFile'), audio=byId('coachAudio'), controls=byId('coachControls');
+  const demo=byId('coachDemo'), estimates=byId('coachEstimates');
   const status=byId('coachStatus'), fps=byId('coachBpm'), offset=byId('coachOffset');
   const spacing=byId('coachSpacing'), grid=byId('coachGrid');
   const select=byId('coachCue'), fix=byId('coachChord'), stage=byId('coachStage');
   const target=byId('coachTarget'), score=byId('coachScore');
   const {analyze,chart,chords}=KlavierAnalysis;
   chords.forEach((c,i)=>fix.add(new Option(c.label,i)));
+  Object.entries(KLAVIER_SONGS).forEach(([id,song])=>demo.add(new Option(song.title,id)));
   const labels=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
   const mod=n=>(n%12+12)%12;
   let result=null,cues=[], points=new Set(), loadId=0,url=null,raf=0;
@@ -51,9 +53,9 @@ window.KlavierCoach = (() => {
     return pcs.map(pc=>start+mod(pc-pcs[0]));
   }
   function render(){
-    if(!result || !cues.length){
+    if(!cues.length){
       if(input) input.highlight([]);
-      target.textContent='Import a song to see the falling cues.';
+      target.textContent='Choose or import a song to see the falling cues.';
       score.textContent='';
       return;
     }
@@ -93,12 +95,28 @@ window.KlavierCoach = (() => {
     if(input) input.highlight([]);
   }
 
+  function clearSource(){
+    pause(); result=null; cues=[]; controls.hidden=true; resetTimeline();
+    if(url){ URL.revokeObjectURL(url); url=null; audio.removeAttribute('src'); audio.load(); }
+  }
+  demo.addEventListener('change',()=>{
+    if(!demo.value) return;
+    ++loadId;
+    clearSource(); file.value='';
+    const selection=KlavierCoachDemos.make(demo.value,chords);
+    url=URL.createObjectURL(selection.audio);
+    cues=selection.cues; setCueOptions();
+    audio.src=url;
+    estimates.hidden=true;
+    controls.hidden=false;
+    resetTimeline();
+    status.textContent=selection.title+' · '+selection.bpm+' BPM · Press play for a two-beat count-in.';
+  });
   file.addEventListener('change',async()=>{
-    const item=file.files[0], id=++loadId;
+    const item=file.files[0];
     if(!item) return;
-    pause();
-    result=null; cues=[]; controls.hidden=true; resetTimeline();
-    if(url){URL.revokeObjectURL(url); url=null; audio.removeAttribute('src'); audio.load();}
+    const id=++loadId;
+    clearSource(); demo.value='';
     if(item.size>32*1024*1024){status.textContent='Choose a file under 32 MB.';return;}
     status.textContent='Reading the audio in your browser…';
     try {
@@ -117,6 +135,7 @@ window.KlavierCoach = (() => {
       audio.src=url;
       fps.value=Math.min(220,Math.max(45,result.bpm));
       offset.value=Math.min(30,result.offset);
+      estimates.hidden=false;
       controls.hidden=false;
       rebuild();
     } catch(error){
@@ -152,7 +171,7 @@ window.KlavierCoach = (() => {
     setTranspose(value){transpose=value;render();},
     pause,
     note(held){
-      if(!result || audio.paused || audio.seeking) return;
+      if(!cues.length || audio.paused || audio.seeking) return;
       const t=audio.currentTime;
       const pcs=new Set(held);
       for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+tolerance;i++){
