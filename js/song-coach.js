@@ -34,11 +34,38 @@ window.KlavierCoach = (() => {
   const mod=n=>(n%12+12)%12;
   let result=null,cues=[], points=new Set(), loadId=0,url=null,raf=0;
   let input=null, transpose=0, lastHint='',shown=new Map(), nextIndex=0;
-  let rollIndex=-1;
-  const rollNotes=new Set();
-  const ahead=2.6;
-  const tolerance=()=>roll.checked ? .5 : .32;
-  function clearRoll(){ rollIndex=-1; rollNotes.clear(); }
+  const rollSteps=new Map();
+  const ahead=2.6, chordTolerance=.32, noteGrace=.36;
+  function rollGap(i){
+    const end=cues[i+1]?.time ?? (Number.isFinite(audio.duration) ? audio.duration : cues[i].time+1);
+    return Math.max(.035,Math.min(.33,(end-cues[i].time)/3));
+  }
+  function cueDeadline(i){
+    return cues[i].time+(roll.checked ? 2*rollGap(i)+noteGrace : chordTolerance);
+  }
+  function advanceExpired(t){
+    while(nextIndex<cues.length && cueDeadline(nextIndex)<t) nextIndex++;
+  }
+  function nextSingle(){
+    const i=cues.findIndex((c,n)=>n>=nextIndex && c.chord!==24 && !points.has(n));
+    if(i<0) return null;
+    const cue=cues[i], step=rollSteps.get(i)||0;
+    const pcs=currentNotes(cue);
+    return {i,step,pc:pcs[step],pos:inputPositions(pcs)[step],time:cue.time+step*rollGap(i)};
+  }
+  function cleanDrops(visible){
+    shown.forEach((el,i)=>{if(!visible.has(i)){el.remove();shown.delete(i);}});
+  }
+  function showDrop(id,label,left,progress){
+    let el=shown.get(id);
+    if(!el){el=document.createElement('span');el.className='coach-drop';stage.append(el);shown.set(id,el);}
+    el.textContent=label;
+    el.style.left=left+'%';
+    el.style.top=Math.max(0,Math.min(1.07,progress))*76+'%';
+  }
+  function showHint(message){
+    if(message!==lastHint){lastHint=message;target.textContent=message;}
+  }
   const timeLabel=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')+'.'+Math.floor(t%1*10);
 
   function setCueOptions(){
@@ -51,7 +78,7 @@ window.KlavierCoach = (() => {
     return timeLabel(cue.time)+' · '+chords[cue.chord].label+(cue.estimated?' (check)':'');
   }
   function resetTimeline(){
-    points.clear(); nextIndex=0; clearRoll();
+    points.clear(); nextIndex=0; rollSteps.clear();
     shown.forEach(el=>el.remove()); shown.clear();
     render();
   }
@@ -84,36 +111,45 @@ window.KlavierCoach = (() => {
       return;
     }
     const t=audio.currentTime;
-    const window=tolerance();
-    while(nextIndex<cues.length && cues[nextIndex].time<t-window) nextIndex++;
-    if(rollIndex>=0 && Math.abs(cues[rollIndex].time-t)>window) clearRoll();
-    let hinted=-1, due=0;
+    advanceExpired(t);
+    let due=0;
     for(let i=0;i<nextIndex;i++) if(cues[i].chord!==24) due++;
     score.textContent='Hit '+points.size+' · Missed '+Math.max(0,due-[...points].filter(i=>i<nextIndex).length);
+
+    if(roll.checked){
+      const next=nextSingle(), visible=new Set();
+      if(next && next.time<t+ahead){
+        const id='note:'+next.i+':'+next.step, key=input?input.keyLabel(next.pos):labels[next.pc];
+        visible.add(id);
+        // Each successive note gets its own arrival time and visual cue.
+        const travel=next.step ? Math.max(.16,rollGap(next.i)) : ahead;
+        showDrop(id,key,50,Math.min(1,1-(next.time-t)/travel));
+      }
+      cleanDrops(visible);
+      if(input) input.highlight(!audio.paused&&next?[next.pos]:[]);
+      showHint(next
+        ? chords[cues[next.i].chord].label+' chord · Note '+(next.step+1)+' of 3 · '+labels[next.pc]
+          +(input?' · Tap '+input.keyLabel(next.pos):'')
+        : (audio.ended?'Song finished.':'No more notes.'));
+      return;
+    }
+
+    let hinted=-1;
     const visible=new Set();
     for(let i=nextIndex;i<cues.length && cues[i].time<t+ahead;i++){
       const cue=cues[i];
       if(cue.chord===24 || points.has(i)) continue;
       if(hinted===-1) hinted=i;
       visible.add(i);
-      let el=shown.get(i);
-      if(!el){ el=document.createElement('span'); el.className='coach-drop'; stage.append(el); shown.set(i,el); }
-      el.textContent=chords[cue.chord].label;
-      el.style.left=((i%3)*33.333+16.666)+'%';
-      el.style.top=(Math.min(1.07,Math.max(0,1-(cue.time-t)/ahead))*76)+'%';
+      showDrop(i,chords[cue.chord].label,(i%3)*33.333+16.666,1-(cue.time-t)/ahead);
     }
-    shown.forEach((el,i)=>{if(!visible.has(i)){el.remove(); shown.delete(i);}});
+    cleanDrops(visible);
     if(hinted===-1) hinted=cues.findIndex((cue,i)=>i>=nextIndex && cue.chord!==24 && !points.has(i));
     const cue=cues[hinted], pcs=currentNotes(cue), positions=inputPositions(pcs);
-    const active=!audio.paused && positions.length;
-    if(input) input.highlight(active?positions:[]);
-    const type=input&&positions.length
-      ?(roll.checked?' · Tap ':' · Hold ')+positions.map(pos=>input.keyLabel(pos)).join(roll.checked?' → ':' + ')
-      :'';
-    const partial=rollIndex===hinted&&rollNotes.size?' · '+rollNotes.size+' of 3 notes':'';
-    const hint=cue ? chords[cue.chord].label+' · '+pcs.map(pc=>labels[pc]).join(' · ')+type+partial
-      : (audio.ended?'Song finished.':'No more chord cues.');
-    if(hint!==lastHint){ lastHint=hint; target.textContent=hint; }
+    if(input) input.highlight(!audio.paused?positions:[]);
+    const type=input&&positions.length?' · Hold '+positions.map(pos=>input.keyLabel(pos)).join(' + '):'';
+    showHint(cue ? chords[cue.chord].label+' · '+pcs.map(pc=>labels[pc]).join(' · ')+type
+      : (audio.ended?'Song finished.':'No more chord cues.'));
   }
   function tick(){
     render();
@@ -176,7 +212,7 @@ window.KlavierCoach = (() => {
   fix.addEventListener('change',()=>{
     const i=Number(select.value), cue=cues[i];
     if(!cue) return;
-    cue.chord=Number(fix.value); cue.estimated=false; clearRoll();
+    cue.chord=Number(fix.value); cue.estimated=false; rollSteps.delete(i);
     select.options[i].textContent=cueLabel(i);
     render();
   });
@@ -190,41 +226,32 @@ window.KlavierCoach = (() => {
     document.dispatchEvent(new Event('klavier:coachstart'));
     cancelAnimationFrame(raf); tick();
   });
-  audio.addEventListener('pause',()=>{cancelAnimationFrame(raf);clearRoll();render();});
+  audio.addEventListener('pause',()=>{cancelAnimationFrame(raf);render();});
   audio.addEventListener('ended',()=>{cancelAnimationFrame(raf);render();});
   audio.addEventListener('seeking',resetTimeline);
   panel.addEventListener('toggle',()=>{if(!panel.open){pause();clearDetected();}});
   roll.addEventListener('change',()=>{
-    clearRoll();
     if(!audio.paused) audio.focus();
-    render();
+    resetTimeline();
   });
 
   return {
     connect(adapter){input=adapter;},
-    setTranspose(value){transpose=value;clearRoll();render();},
+    setTranspose(value){transpose=value;render();},
     pause,
     note(midi,held){
       if(!cues.length || audio.paused || audio.seeking) return;
-      const t=audio.currentTime, window=tolerance();
+      const t=audio.currentTime;
+      advanceExpired(t);
       if(roll.checked){
-        if(rollIndex>=0 && Math.abs(cues[rollIndex].time-t)>window) clearRoll();
-        if(rollIndex<0){
-          let latest=window;
-          for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+window;i++){
-            const distance=Math.abs(cues[i].time-t);
-            if(!points.has(i) && cues[i].chord!==24 && distance<=latest){rollIndex=i;latest=distance;}
-          }
-        }
-        if(rollIndex<0) return;
-        const required=currentNotes(cues[rollIndex]);
-        const pc=mod(midi);
-        if(!required.includes(pc)) rollNotes.clear();
-        else rollNotes.add(pc);
-        if(required.every(note=>rollNotes.has(note))){points.add(rollIndex);clearRoll();}
+        const next=nextSingle();
+        if(!next || mod(midi)!==next.pc || t<next.time-noteGrace) return;
+        if(next.step===2) points.add(next.i);
+        else rollSteps.set(next.i,next.step+1);
         render();
         return;
       }
+      const window=chordTolerance;
       const pcs=new Set(held);
       for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+window;i++){
         if(points.has(i)||Math.abs(cues[i].time-t)>window) continue;
