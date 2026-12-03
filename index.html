@@ -215,6 +215,33 @@
     <p id="lessonHint" class="progression-hint" role="status">Listen first, or practice one note at a time.</p>
   </section>
 
+  <details id="coachPanel" class="legend">
+    <summary>Song Coach · imported audio</summary>
+    <section class="panel progression" aria-label="Imported song coach">
+      <label>Import WAV or MP3 <input type="file" id="coachFile" accept="audio/*,.mp3,.wav"></label>
+      <p id="coachStatus" class="progression-hint" role="status">Your audio stays in this browser. Start with a clip that has a steady beat and clear chords.</p>
+      <div id="coachControls" hidden>
+        <audio id="coachAudio" controls preload="metadata"></audio>
+        <div class="progression-controls">
+          <label>Speed <select id="coachSpeed"><option value=".6">60%</option><option value=".8">80%</option><option value="1" selected>100%</option></select></label>
+          <label>BPM <input id="coachBpm" type="number" min="45" max="220" value="100" required></label>
+          <label>First beat (seconds) <input id="coachOffset" type="number" min="0" max="30" step=".01" value="0" required></label>
+          <label>Beats per cue <select id="coachSpacing"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option></select></label>
+          <button class="btn" id="coachGrid" type="button">Rebuild estimates</button>
+        </div>
+        <div class="progression-controls">
+          <label>Cue <select id="coachCue"></select></label>
+          <label>Correct chord <select id="coachChord"></select></label>
+          <button class="btn" id="coachSeek" type="button">Jump to cue</button>
+        </div>
+        <div id="coachStage" class="coach-stage" aria-hidden="true"><div class="coach-line">PLAY HERE</div></div>
+        <p id="coachTarget" class="progression-hint"></p>
+        <p id="coachScore" class="progression-hint"></p>
+        <p class="progression-hint">Hold all three notes together as the chord reaches the line. For a softer sound, try Grand Piano with Choir / Pad in Dual mode. The coach follows the song's sounding pitch, even when you transpose.</p>
+      </div>
+    </section>
+  </details>
+
   <div class="hand-key">
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-l);"></span> Left hand</span>
     <span class="hand-swatch"><span class="hand-dot" style="background:var(--hand-r);"></span> Right hand</span>
@@ -239,6 +266,8 @@
 
 
 <script src="js/songs.js"></script>
+<script src="js/song-analysis.js"></script>
+<script src="js/song-coach.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

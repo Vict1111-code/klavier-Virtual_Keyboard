@@ -190,3 +190,13 @@ body{
 .wkey.chord-target,.bkey.chord-target { outline:3px solid #268b69; outline-offset:-3px; }
 
 .wkey.song-target,.bkey.song-target { outline:3px solid #497dc2; outline-offset:-3px; }
+
+#coachControls { min-width:0; }
+#coachAudio { width:min(100%,420px); }
+#coachControls .progression-controls { margin:.5rem 0; }
+#coachControls input[type=number] { max-width:5rem; }
+#coachPanel input[type=file] { max-width:100%; }
+.coach-stage { position:relative; height:154px; overflow:hidden; border:1px solid #704e2f; border-radius:.5rem; background:#171011; }
+.coach-line { position:absolute; top:84%; inset-inline:0; border-top:2px solid #ffda98; text-align:center; color:#ffda98; font-size:.68rem; }
+.coach-drop { position:absolute; transform:translate(-50%,-6%); min-width:2.6rem; padding:.18rem .45rem; text-align:center; border-radius:.3rem; color:#170e1a; background:#ca9aef; font-weight:700; }
+.wkey.coach-target,.bkey.coach-target { outline:3px solid #bf7ee3; outline-offset:-3px; }

@@ -429,6 +429,7 @@
     }
     if(opts.practice && practiceActive){ evaluatePractice(baseMidi); }
     if(opts.practice && progressionActive){ evaluateProgression(playMidi); }
+    if(opts.practice) window.KlavierCoach.note(heldProgressionNotes());
     if(opts.practice && songMode === 'practice'){ evaluateSong(playMidi); }
   }
 
@@ -457,6 +458,7 @@
   }
 
   function panic(){
+    window.KlavierCoach.pause();
     if(songMode) stopSong();
     activeVoices.forEach(entry=>entry.voices.forEach(v=>v.hardStop()));
     activeVoices.clear(); pressedCodes.clear(); liveTrailsById.clear();
@@ -525,7 +527,7 @@
   function shiftOctave(delta){ baseOctave = Math.min(layout.octaveMax, Math.max(layout.octaveMin, baseOctave+delta)); updateOctaveLabels(); }
   document.getElementById('octUp').addEventListener('click', ()=>shiftOctave(1));
   document.getElementById('octDown').addEventListener('click', ()=>shiftOctave(-1));
-  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; if(songMode) renderSong(); if(progressionActive){ progressionCollected.clear(); renderProgression(); } }
+  function setTranspose(v){ transposeSemitones = Math.min(12, Math.max(-12, v)); document.getElementById('transposeReadout').textContent = (transposeSemitones>0?'+':'')+transposeSemitones+' st'; window.KlavierCoach.setTranspose(transposeSemitones); if(songMode) renderSong(); if(progressionActive){ progressionCollected.clear(); renderProgression(); } }
   document.getElementById('transUp').addEventListener('click', ()=>setTranspose(transposeSemitones+1));
   document.getElementById('transDown').addEventListener('click', ()=>setTranspose(transposeSemitones-1));
 
@@ -672,6 +674,7 @@
     if(!practiceActive && progressionActive) stopProgression();
     if(!practiceActive && songMode) stopSong();
     practiceActive = !practiceActive;
+    if(practiceActive) window.KlavierCoach.pause();
     practiceToggleBtn.textContent = practiceActive ? 'Stop' : 'Start';
     practiceToggleBtn.classList.toggle('active-toggle', practiceActive);
     if(practiceActive){
@@ -782,6 +785,7 @@
 
   progressionToggle.addEventListener('click', ()=>{
     if(progressionActive){ stopProgression(); return; }
+    window.KlavierCoach.pause();
     if(songMode) stopSong();
     if(practiceActive) practiceToggleBtn.click();
     progressionActive=true;
@@ -860,6 +864,7 @@
   }
 
   function startSong(mode){
+    window.KlavierCoach.pause();
     if(songMode === mode){ stopSong(); return; }
     stopSong();
     if(progressionActive) stopProgression();
@@ -1142,6 +1147,18 @@
   }
 
   // ---------- Init ----------
+  document.addEventListener('klavier:coachstart',()=>{
+    if(songMode) stopSong();
+    if(progressionActive) stopProgression();
+    if(practiceActive) practiceToggleBtn.click();
+  });
+  window.KlavierCoach.connect({
+    keyLabel:position=>CODE_LABEL[layout.keys[position].code],
+    highlight(positions){
+      const active=new Set(positions);
+      Object.keys(keyElements).forEach(pos=>setKeyVisual(Number(pos),'coach-target',active.has(Number(pos))));
+    }
+  });
   buildKeyboard();
   renderProgression();
   renderLegend();

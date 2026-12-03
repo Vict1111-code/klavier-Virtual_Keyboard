@@ -86,6 +86,21 @@ melody before working on timing. No recording, account, or internet is needed.
 The traditional *New Britain* tune for Amazing Grace is documented by
 [Hymnary](https://hymnary.org/tune/new_britain).
 
+## Play along with an imported song
+
+1. Open **Song Coach** and choose a WAV or MP3 (up to 32 MB and four minutes).
+   Audio is decoded and analyzed locally. It is not uploaded.
+2. The coach estimates a steady tempo and a grid of major and minor triads.
+   If needed, adjust **BPM**, **First beat**, or **Beats per cue** and rebuild.
+   Rebuilding replaces any chord corrections. To fix just one, select a cue
+   and choose a different chord or **No chord**.
+3. Press play. Follow the falling cues and hold the displayed computer keys
+   together at the play line. Try **60%** speed to start.
+
+Estimates are most useful on short, steady clips with clear harmony. The coach
+does not yet handle variable tempo, chord extensions, live system audio, or
+automatic sound selection. Chart edits last until the page is reloaded.
+
 ## Editing
 
 Everything is plain, unminified code, organized in a few files, so you can
