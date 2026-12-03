@@ -92,7 +92,10 @@ Open **Song Coach**, choose **Twinkle, Twinkle, Little Star**, **Ode to Joy**,
 or **Amazing Grace** from **Built-in song**, then press play. Each practice
 arrangement includes a two-beat count-in, a synthesized backing track and
 curated chord cues. No file is needed. Try the speed selector if the cues
-are too fast.
+are too fast. If your keyboard drops a key when you hold three together, switch
+on **One note at a time** and tap the displayed keys in quick succession near
+the play line. **Show detected keys** lets you see which keys the browser
+receives; no keys are stored or sent anywhere.
 
 ## Play along with an imported song
 

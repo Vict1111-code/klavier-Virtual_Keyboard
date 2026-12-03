@@ -222,10 +222,15 @@
         <label>Built-in song <select id="coachDemo"><option value="">Choose a song</option></select></label>
         <label>Or import WAV or MP3 <input type="file" id="coachFile" accept="audio/*,.mp3,.wav"></label>
       </div>
+      <div class="progression-controls">
+        <label><input id="coachKeyTest" type="checkbox"> Show detected keys</label>
+        <span id="coachDetectedKeys" hidden></span>
+      </div>
       <p id="coachStatus" class="progression-hint" role="status">Choose a built-in song to start without a file. Imported audio stays in this browser.</p>
       <div id="coachControls" hidden>
         <audio id="coachAudio" controls preload="metadata"></audio>
         <div class="progression-controls">
+          <label><input id="coachRoll" type="checkbox"> One note at a time</label>
           <label>Speed <select id="coachSpeed"><option value=".6">60%</option><option value=".8">80%</option><option value="1" selected>100%</option></select></label>
         </div>
         <div class="progression-controls" id="coachEstimates">
@@ -242,7 +247,7 @@
         <div id="coachStage" class="coach-stage" aria-hidden="true"><div class="coach-line">PLAY HERE</div></div>
         <p id="coachTarget" class="progression-hint"></p>
         <p id="coachScore" class="progression-hint"></p>
-        <p class="progression-hint">Hold all three notes together as the chord reaches the line. For a softer sound, try Grand Piano with Choir / Pad in Dual mode. The coach follows the song's sounding pitch, even when you transpose.</p>
+        <p class="progression-hint">Hold all three notes together as the chord reaches the line, or use One note at a time and tap them in quick succession. For a softer sound, try Grand Piano with Choir / Pad in Dual mode. The coach follows the song's sounding pitch, even when you transpose.</p>
       </div>
     </section>
   </details>

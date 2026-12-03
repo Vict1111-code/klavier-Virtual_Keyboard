@@ -3,6 +3,26 @@ window.KlavierCoach = (() => {
   const byId=id=>document.getElementById(id);
   const file=byId('coachFile'), audio=byId('coachAudio'), controls=byId('coachControls');
   const demo=byId('coachDemo'), estimates=byId('coachEstimates');
+  const roll=byId('coachRoll'), keyTest=byId('coachKeyTest'), detected=byId('coachDetectedKeys');
+  const panel=byId('coachPanel');
+  const down=new Map();
+  const keyNames={Semicolon:';',Quote:"'",Backslash:'\\',BracketLeft:'[',BracketRight:']',Comma:','};
+
+  function reportKeys(){
+    detected.hidden=!keyTest.checked;
+    detected.textContent='Keys received: '+([...down.values()].join(' + ')||'none');
+  }
+  function clearDetected(){ down.clear(); reportKeys(); }
+  keyTest.addEventListener('change',clearDetected);
+  window.addEventListener('blur',clearDetected);
+  window.addEventListener('keydown',e=>{
+    if(!keyTest.checked || !panel.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    const focused=document.activeElement;
+    if(focused!==keyTest && (focused?.matches('input, select, textarea')||focused?.isContentEditable)) return;
+    const label=keyNames[e.code]||(/^Key[A-Z]$/.test(e.code)?e.code.slice(3):'');
+    if(label){ down.set(e.code,label); reportKeys(); }
+  });
+  window.addEventListener('keyup',e=>{if(down.delete(e.code)) reportKeys();});
   const status=byId('coachStatus'), fps=byId('coachBpm'), offset=byId('coachOffset');
   const spacing=byId('coachSpacing'), grid=byId('coachGrid');
   const select=byId('coachCue'), fix=byId('coachChord'), stage=byId('coachStage');
@@ -14,7 +34,11 @@ window.KlavierCoach = (() => {
   const mod=n=>(n%12+12)%12;
   let result=null,cues=[], points=new Set(), loadId=0,url=null,raf=0;
   let input=null, transpose=0, lastHint='',shown=new Map(), nextIndex=0;
-  const ahead=2.6, tolerance=.32;
+  let rollIndex=-1;
+  const rollNotes=new Set();
+  const ahead=2.6;
+  const tolerance=()=>roll.checked ? .5 : .32;
+  function clearRoll(){ rollIndex=-1; rollNotes.clear(); }
   const timeLabel=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')+'.'+Math.floor(t%1*10);
 
   function setCueOptions(){
@@ -27,7 +51,7 @@ window.KlavierCoach = (() => {
     return timeLabel(cue.time)+' · '+chords[cue.chord].label+(cue.estimated?' (check)':'');
   }
   function resetTimeline(){
-    points.clear(); nextIndex=0;
+    points.clear(); nextIndex=0; clearRoll();
     shown.forEach(el=>el.remove()); shown.clear();
     render();
   }
@@ -60,7 +84,9 @@ window.KlavierCoach = (() => {
       return;
     }
     const t=audio.currentTime;
-    while(nextIndex<cues.length && cues[nextIndex].time<t-tolerance) nextIndex++;
+    const window=tolerance();
+    while(nextIndex<cues.length && cues[nextIndex].time<t-window) nextIndex++;
+    if(rollIndex>=0 && Math.abs(cues[rollIndex].time-t)>window) clearRoll();
     let hinted=-1, due=0;
     for(let i=0;i<nextIndex;i++) if(cues[i].chord!==24) due++;
     score.textContent='Hit '+points.size+' · Missed '+Math.max(0,due-[...points].filter(i=>i<nextIndex).length);
@@ -81,8 +107,11 @@ window.KlavierCoach = (() => {
     const cue=cues[hinted], pcs=currentNotes(cue), positions=inputPositions(pcs);
     const active=!audio.paused && positions.length;
     if(input) input.highlight(active?positions:[]);
-    const type=input&&positions.length?' · Type '+positions.map(pos=>input.keyLabel(pos)).join(' + '):'';
-    const hint=cue ? chords[cue.chord].label+' · '+pcs.map(pc=>labels[pc]).join(' · ')+type
+    const type=input&&positions.length
+      ?(roll.checked?' · Tap ':' · Hold ')+positions.map(pos=>input.keyLabel(pos)).join(roll.checked?' → ':' + ')
+      :'';
+    const partial=rollIndex===hinted&&rollNotes.size?' · '+rollNotes.size+' of 3 notes':'';
+    const hint=cue ? chords[cue.chord].label+' · '+pcs.map(pc=>labels[pc]).join(' · ')+type+partial
       : (audio.ended?'Song finished.':'No more chord cues.');
     if(hint!==lastHint){ lastHint=hint; target.textContent=hint; }
   }
@@ -147,7 +176,7 @@ window.KlavierCoach = (() => {
   fix.addEventListener('change',()=>{
     const i=Number(select.value), cue=cues[i];
     if(!cue) return;
-    cue.chord=Number(fix.value); cue.estimated=false;
+    cue.chord=Number(fix.value); cue.estimated=false; clearRoll();
     select.options[i].textContent=cueLabel(i);
     render();
   });
@@ -161,21 +190,44 @@ window.KlavierCoach = (() => {
     document.dispatchEvent(new Event('klavier:coachstart'));
     cancelAnimationFrame(raf); tick();
   });
-  audio.addEventListener('pause',()=>{cancelAnimationFrame(raf);render();});
+  audio.addEventListener('pause',()=>{cancelAnimationFrame(raf);clearRoll();render();});
   audio.addEventListener('ended',()=>{cancelAnimationFrame(raf);render();});
   audio.addEventListener('seeking',resetTimeline);
-  document.querySelector('#coachPanel').addEventListener('toggle',e=>{if(!e.target.open) pause();});
+  panel.addEventListener('toggle',()=>{if(!panel.open){pause();clearDetected();}});
+  roll.addEventListener('change',()=>{
+    clearRoll();
+    if(!audio.paused) audio.focus();
+    render();
+  });
 
   return {
     connect(adapter){input=adapter;},
-    setTranspose(value){transpose=value;render();},
+    setTranspose(value){transpose=value;clearRoll();render();},
     pause,
-    note(held){
+    note(midi,held){
       if(!cues.length || audio.paused || audio.seeking) return;
-      const t=audio.currentTime;
+      const t=audio.currentTime, window=tolerance();
+      if(roll.checked){
+        if(rollIndex>=0 && Math.abs(cues[rollIndex].time-t)>window) clearRoll();
+        if(rollIndex<0){
+          let latest=window;
+          for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+window;i++){
+            const distance=Math.abs(cues[i].time-t);
+            if(!points.has(i) && cues[i].chord!==24 && distance<=latest){rollIndex=i;latest=distance;}
+          }
+        }
+        if(rollIndex<0) return;
+        const required=currentNotes(cues[rollIndex]);
+        const pc=mod(midi);
+        if(!required.includes(pc)) rollNotes.clear();
+        else rollNotes.add(pc);
+        if(required.every(note=>rollNotes.has(note))){points.add(rollIndex);clearRoll();}
+        render();
+        return;
+      }
       const pcs=new Set(held);
-      for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+tolerance;i++){
-        if(points.has(i)||Math.abs(cues[i].time-t)>tolerance) continue;
+      for(let i=Math.max(0,nextIndex-1);i<cues.length && cues[i].time<=t+window;i++){
+        if(points.has(i)||Math.abs(cues[i].time-t)>window) continue;
         const required=currentNotes(cues[i]);
         if(required.length && pcs.size===required.length && required.every(pc=>pcs.has(pc))){
           points.add(i); render(); return;

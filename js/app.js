@@ -429,7 +429,7 @@
     }
     if(opts.practice && practiceActive){ evaluatePractice(baseMidi); }
     if(opts.practice && progressionActive){ evaluateProgression(playMidi); }
-    if(opts.practice) window.KlavierCoach.note(heldProgressionNotes());
+    if(opts.practice) window.KlavierCoach.note(playMidi, heldProgressionNotes());
     if(opts.practice && songMode === 'practice'){ evaluateSong(playMidi); }
   }
 
